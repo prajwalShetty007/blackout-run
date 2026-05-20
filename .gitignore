@@ -1,0 +1,4 @@
+.playwright-mcp/
+blackout-reader-*.png
+.DS_Store
+Thumbs.db

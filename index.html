@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackout Run Interactive Reader</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#050607;
+  --panel:#11100f;
+  --panel-2:#171514;
+  --ink:#f8f3e8;
+  --muted:#b8ada0;
+  --line:rgba(248,243,232,.14);
+  --accent:#f3c969;
+  --accent-2:#58d5bf;
+  --danger:#db594e;
+  --shadow:0 18px 60px rgba(0,0,0,.46);
+  --reader:800px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(circle at top left, rgba(219,89,78,.18), transparent 30rem),
+    radial-gradient(circle at 78% 12%, rgba(88,213,191,.12), transparent 24rem),
+    linear-gradient(180deg,#050607 0%,#090807 45%,#050607 100%);
+  color:var(--ink);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+}
+button,select,input{font:inherit}
+button,select{color:var(--ink)}
+button{cursor:pointer}
+a{color:inherit}
+.app{min-height:100vh}
+.topbar{
+  position:sticky;
+  top:0;
+  z-index:20;
+  border-bottom:1px solid var(--line);
+  background:rgba(5,6,7,.86);
+  backdrop-filter:blur(18px);
+}
+.topbar-inner{
+  display:grid;
+  grid-template-columns:minmax(220px,1fr) auto;
+  gap:18px;
+  align-items:center;
+  max-width:1460px;
+  margin:0 auto;
+  padding:12px 18px 10px;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+}
+.brand img{
+  width:46px;
+  height:46px;
+  object-fit:cover;
+  border-radius:8px;
+  border:1px solid var(--line);
+}
+.series-kicker{
+  margin:0 0 3px;
+  color:var(--accent-2);
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+h1{
+  margin:0;
+  overflow:hidden;
+  color:var(--ink);
+  font-size:20px;
+  line-height:1.15;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.controls{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  min-width:0;
+}
+.icon-btn,.audio-btn,.jump-select{
+  min-height:40px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(255,255,255,.055);
+  box-shadow:0 10px 24px rgba(0,0,0,.18);
+}
+.icon-btn{
+  width:42px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  font-size:24px;
+  line-height:1;
+}
+.icon-btn:disabled{
+  cursor:not-allowed;
+  opacity:.4;
+}
+.audio-btn{
+  padding:0 13px;
+  color:#14100b;
+  font-weight:800;
+  background:var(--accent);
+  border-color:rgba(243,201,105,.6);
+}
+.audio-btn[aria-pressed="true"]{
+  color:var(--ink);
+  background:rgba(88,213,191,.16);
+  border-color:rgba(88,213,191,.48);
+}
+.jump-select{
+  width:min(310px,34vw);
+  padding:0 36px 0 12px;
+  background-color:rgba(255,255,255,.055);
+}
+.volume-wrap{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  height:40px;
+  padding:0 10px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(255,255,255,.045);
+}
+.volume-wrap span{
+  color:var(--muted);
+  font-size:13px;
+  font-weight:800;
+}
+.volume-wrap input{
+  width:82px;
+  accent-color:var(--accent);
+}
+.progress-track{
+  height:3px;
+  background:rgba(248,243,232,.08);
+}
+.progress-fill{
+  width:0;
+  height:100%;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  transform-origin:left;
+  transition:width .16s linear;
+}
+.layout{
+  display:grid;
+  grid-template-columns:minmax(220px,290px) minmax(0,1fr) minmax(180px,240px);
+  gap:22px;
+  max-width:1460px;
+  margin:0 auto;
+  padding:22px 18px 80px;
+}
+.rail,.story-panel{
+  align-self:start;
+  position:sticky;
+  top:78px;
+  max-height:calc(100vh - 96px);
+  overflow:auto;
+  scrollbar-width:thin;
+}
+.cover-panel{
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--panel);
+  box-shadow:var(--shadow);
+}
+.cover-panel img{
+  display:block;
+  width:100%;
+  aspect-ratio:1/1;
+  object-fit:cover;
+}
+.cover-copy{padding:14px}
+.cover-copy h2{
+  margin:0 0 5px;
+  font-size:24px;
+  line-height:1;
+}
+.cover-copy p{
+  margin:0;
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.35;
+}
+.episode-list{
+  display:grid;
+  gap:10px;
+  margin-top:14px;
+}
+.episode-card{
+  display:grid;
+  grid-template-columns:72px minmax(0,1fr);
+  gap:10px;
+  width:100%;
+  padding:8px;
+  text-align:left;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(255,255,255,.045);
+}
+.episode-card[aria-current="true"]{
+  border-color:rgba(243,201,105,.8);
+  background:linear-gradient(135deg,rgba(243,201,105,.15),rgba(88,213,191,.08));
+}
+.episode-card img{
+  width:72px;
+  height:72px;
+  object-fit:cover;
+  border-radius:6px;
+  border:1px solid rgba(248,243,232,.12);
+}
+.episode-card strong{
+  display:block;
+  margin:1px 0 5px;
+  overflow:hidden;
+  color:var(--ink);
+  font-size:14px;
+  line-height:1.2;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.episode-card span{
+  display:block;
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.35;
+}
+.reader-shell{
+  min-width:0;
+}
+.reader-head{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+  min-height:74px;
+  margin:0 auto 14px;
+  max-width:var(--reader);
+  padding:0 2px;
+}
+.reader-head h2{
+  margin:0 0 5px;
+  font-size:30px;
+  line-height:1.08;
+}
+.reader-head p{
+  margin:0;
+  color:var(--muted);
+  font-size:14px;
+}
+.chapter-pill{
+  flex:0 0 auto;
+  min-width:124px;
+  padding:9px 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  color:var(--accent);
+  text-align:center;
+  font-weight:900;
+  background:rgba(255,255,255,.045);
+}
+.reader{
+  max-width:var(--reader);
+  margin:0 auto;
+  overflow:hidden;
+  border:1px solid rgba(248,243,232,.1);
+  border-radius:8px;
+  background:#08090a;
+  box-shadow:0 30px 90px rgba(0,0,0,.55);
+}
+.comic-panel{
+  display:block;
+  width:100%;
+  height:auto;
+  margin:0;
+  padding:0;
+  opacity:.22;
+  transform:translateY(18px);
+  transition:opacity .5s ease,transform .5s ease,filter .5s ease;
+  filter:saturate(.84) contrast(.98);
+}
+.comic-panel.is-visible{
+  opacity:1;
+  transform:translateY(0);
+  filter:saturate(1.03) contrast(1.02);
+}
+.endcap{
+  max-width:var(--reader);
+  margin:18px auto 0;
+  padding:18px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:linear-gradient(135deg,rgba(243,201,105,.12),rgba(88,213,191,.08)),var(--panel);
+}
+.endcap h3{
+  margin:0 0 6px;
+  font-size:22px;
+}
+.endcap p{
+  margin:0 0 14px;
+  color:var(--muted);
+  line-height:1.45;
+}
+.endcap-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.primary-link,.secondary-link{
+  min-height:42px;
+  padding:10px 14px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  color:var(--ink);
+  text-decoration:none;
+  background:rgba(255,255,255,.06);
+}
+.primary-link{
+  color:#14100b;
+  font-weight:900;
+  background:var(--accent);
+  border-color:rgba(243,201,105,.7);
+}
+.story-panel{
+  display:grid;
+  gap:14px;
+}
+.stat-box,.map-box{
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(17,16,15,.8);
+  box-shadow:var(--shadow);
+}
+.stat-box{padding:14px}
+.stat-label{
+  margin:0 0 8px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:900;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.stat-value{
+  margin:0;
+  font-size:32px;
+  font-weight:900;
+  line-height:1;
+}
+.stat-copy{
+  margin:8px 0 0;
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.4;
+}
+.mini-progress{
+  height:8px;
+  margin-top:12px;
+  overflow:hidden;
+  border-radius:999px;
+  background:rgba(248,243,232,.11);
+}
+.mini-fill{
+  width:0;
+  height:100%;
+  background:linear-gradient(90deg,var(--danger),var(--accent),var(--accent-2));
+}
+.map-box{
+  padding:12px;
+}
+.map-grid{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:7px;
+}
+.map-dot{
+  aspect-ratio:1;
+  min-width:0;
+  border:0;
+  border-radius:6px;
+  background:rgba(248,243,232,.16);
+}
+.map-dot.is-read{
+  background:rgba(243,201,105,.78);
+}
+.map-dot.is-current{
+  outline:2px solid var(--accent-2);
+  outline-offset:2px;
+}
+.floating-nav{
+  position:fixed;
+  right:18px;
+  bottom:18px;
+  z-index:18;
+  display:none;
+  grid-template-columns:1fr 1fr;
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:rgba(5,6,7,.9);
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(16px);
+}
+.floating-nav button{
+  min-width:58px;
+  min-height:48px;
+  border:0;
+  color:var(--ink);
+  font-size:24px;
+  background:transparent;
+}
+.floating-nav button+button{
+  border-left:1px solid var(--line);
+}
+.sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+}
+@media (max-width:1120px){
+  .layout{
+    grid-template-columns:minmax(190px,250px) minmax(0,1fr);
+  }
+  .story-panel{
+    display:none;
+  }
+}
+@media (max-width:760px){
+  .topbar-inner{
+    grid-template-columns:1fr;
+    gap:10px;
+    padding:10px 10px 8px;
+  }
+  .brand img{width:40px;height:40px}
+  h1{font-size:17px}
+  .controls{
+    justify-content:stretch;
+    display:grid;
+    grid-template-columns:42px minmax(0,1fr) 116px;
+  }
+  .controls .icon-btn:last-of-type{
+    justify-self:end;
+  }
+  .audio-btn{
+    grid-column:1/3;
+  }
+  .volume-wrap{
+    grid-column:3;
+    justify-content:center;
+    padding:0 6px;
+  }
+  .volume-wrap span{display:none}
+  .volume-wrap input{width:88px}
+  .jump-select{
+    width:100%;
+  }
+  .layout{
+    display:block;
+    padding:16px 10px 88px;
+  }
+  .rail{
+    position:static;
+    max-height:none;
+    margin-bottom:18px;
+    overflow:visible;
+  }
+  .cover-panel{
+    display:grid;
+    grid-template-columns:96px minmax(0,1fr);
+    align-items:center;
+  }
+  .cover-panel img{
+    height:100%;
+    aspect-ratio:1;
+  }
+  .cover-copy h2{font-size:20px}
+  .episode-list{
+    display:flex;
+    gap:10px;
+    overflow-x:auto;
+    padding-bottom:6px;
+    scroll-snap-type:x mandatory;
+  }
+  .episode-card{
+    flex:0 0 232px;
+    scroll-snap-align:start;
+  }
+  .reader-head{
+    min-height:auto;
+    margin-bottom:10px;
+  }
+  .reader-head h2{font-size:23px}
+  .chapter-pill{display:none}
+  .reader{
+    border-left:0;
+    border-right:0;
+    border-radius:0;
+    margin-left:-10px;
+    margin-right:-10px;
+  }
+  .endcap{
+    margin-left:0;
+    margin-right:0;
+  }
+  .floating-nav{
+    display:grid;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .comic-panel{
+    opacity:1;
+    transform:none;
+    transition:none;
+  }
+  .progress-fill{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="thumbnails/SeriesSquare.jpg" alt="">
+        <div>
+          <p class="series-kicker">Blackout Run</p>
+          <h1 id="topTitle">Episode 01: Curtain Lights</h1>
+        </div>
+      </div>
+      <div class="controls" aria-label="Reader controls">
+        <button class="icon-btn" id="prevEpisode" type="button" aria-label="Previous episode" title="Previous episode">&lt;</button>
+        <select class="jump-select" id="episodeSelect" aria-label="Choose episode"></select>
+        <button class="icon-btn" id="nextEpisode" type="button" aria-label="Next episode" title="Next episode">&gt;</button>
+        <button class="audio-btn" id="audioToggle" type="button" aria-pressed="false">Start score</button>
+        <label class="volume-wrap" for="volumeControl">
+          <span>VOL</span>
+          <input id="volumeControl" type="range" min="0" max="1" value="0.36" step="0.01">
+        </label>
+      </div>
+    </div>
+    <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+  </header>
+
+  <main class="layout">
+    <aside class="rail" aria-label="Episode list">
+      <section class="cover-panel">
+        <img src="thumbnails/SeriesVertical.jpg" alt="">
+        <div class="cover-copy">
+          <h2>Blackout Run</h2>
+          <p>Five episodes. One continuous vertical reader.</p>
+        </div>
+      </section>
+      <div class="episode-list" id="episodeList"></div>
+    </aside>
+
+    <section class="reader-shell" aria-live="polite">
+      <div class="reader-head">
+        <div>
+          <h2 id="readerTitle">Episode 01: Curtain Lights</h2>
+          <p id="readerMeta">22 panels</p>
+        </div>
+        <div class="chapter-pill" id="chapterPill">01 / 05</div>
+      </div>
+      <div class="reader" id="reader"></div>
+      <section class="endcap" id="endcap"></section>
+    </section>
+
+    <aside class="story-panel" aria-label="Reading progress">
+      <section class="stat-box">
+        <p class="stat-label">Episode Progress</p>
+        <p class="stat-value" id="episodePercent">0%</p>
+        <p class="stat-copy" id="panelCounter">Panel 1 of 22</p>
+        <div class="mini-progress" aria-hidden="true"><div class="mini-fill" id="miniFill"></div></div>
+      </section>
+      <section class="map-box">
+        <p class="stat-label">Panel Map</p>
+        <div class="map-grid" id="panelMap"></div>
+      </section>
+    </aside>
+  </main>
+
+  <div class="floating-nav" aria-label="Episode shortcuts">
+    <button id="floatPrev" type="button" aria-label="Previous episode">&lt;</button>
+    <button id="floatNext" type="button" aria-label="Next episode">&gt;</button>
+  </div>
+
+  <audio id="score" src="AUDIO-2026-05-20-10-51-06.mp3" loop preload="auto" autoplay></audio>
+</div>
+
+<script>
+const episodes = [
+  {
+    number: "01",
+    title: "Curtain Lights",
+    slug: "episode-01-curtain-lights",
+    count: 22,
+    thumb: "thumbnails/Episode01.jpg",
+    mood: "The run begins under stage glow."
+  },
+  {
+    number: "02",
+    title: "Small Choirs In The Wires",
+    slug: "episode-02-small-choirs-in-the-wires",
+    count: 22,
+    thumb: "thumbnails/Episode02.jpg",
+    mood: "Signals gather in the dark."
+  },
+  {
+    number: "03",
+    title: "Rooftop Carousel",
+    slug: "episode-03-rooftop-carousel",
+    count: 30,
+    thumb: "thumbnails/Episode03.jpg",
+    mood: "The city starts spinning."
+  },
+  {
+    number: "04",
+    title: "Bright Blackout",
+    slug: "episode-04-bright-blackout",
+    count: 30,
+    thumb: "thumbnails/Episode04.jpg",
+    mood: "Everything goes loud, then white."
+  },
+  {
+    number: "05",
+    title: "Paper Sunrise",
+    slug: "episode-05-paper-sunrise",
+    count: 26,
+    thumb: "thumbnails/Episode05.jpg",
+    mood: "Morning arrives in folded light."
+  }
+];
+
+const state = {
+  currentEpisode: 0,
+  currentPanel: 1,
+  observer: null,
+  audioWanted: true,
+  unlockAudioBound: false
+};
+
+const els = {
+  topTitle: document.querySelector("#topTitle"),
+  readerTitle: document.querySelector("#readerTitle"),
+  readerMeta: document.querySelector("#readerMeta"),
+  reader: document.querySelector("#reader"),
+  endcap: document.querySelector("#endcap"),
+  episodeList: document.querySelector("#episodeList"),
+  episodeSelect: document.querySelector("#episodeSelect"),
+  prevEpisode: document.querySelector("#prevEpisode"),
+  nextEpisode: document.querySelector("#nextEpisode"),
+  floatPrev: document.querySelector("#floatPrev"),
+  floatNext: document.querySelector("#floatNext"),
+  chapterPill: document.querySelector("#chapterPill"),
+  progressFill: document.querySelector("#progressFill"),
+  miniFill: document.querySelector("#miniFill"),
+  episodePercent: document.querySelector("#episodePercent"),
+  panelCounter: document.querySelector("#panelCounter"),
+  panelMap: document.querySelector("#panelMap"),
+  audio: document.querySelector("#score"),
+  audioToggle: document.querySelector("#audioToggle"),
+  volumeControl: document.querySelector("#volumeControl")
+};
+
+function padPanel(number) {
+  return String(number).padStart(3, "0");
+}
+
+function episodeLabel(episode) {
+  return `Episode ${episode.number}: ${episode.title}`;
+}
+
+function setHash(index) {
+  const hash = `#episode-${episodes[index].number}`;
+  if (window.location.hash !== hash) {
+    history.replaceState(null, "", hash);
+  }
+}
+
+function getInitialEpisode() {
+  const hashMatch = window.location.hash.match(/episode-(\d+)/i);
+  if (!hashMatch) return 0;
+  const index = episodes.findIndex((episode) => episode.number === hashMatch[1].padStart(2, "0"));
+  return index >= 0 ? index : 0;
+}
+
+function renderEpisodeList() {
+  els.episodeList.innerHTML = episodes.map((episode, index) => `
+    <button class="episode-card" type="button" data-episode="${index}" aria-current="${index === state.currentEpisode}">
+      <img src="${episode.thumb}" alt="">
+      <span>
+        <strong>${episodeLabel(episode)}</strong>
+        <span>${episode.count} panels</span>
+        <span>${episode.mood}</span>
+      </span>
+    </button>
+  `).join("");
+}
+
+function renderSelect() {
+  els.episodeSelect.innerHTML = episodes.map((episode, index) => (
+    `<option value="${index}">${episodeLabel(episode)}</option>`
+  )).join("");
+}
+
+function renderPanelMap(episode) {
+  els.panelMap.innerHTML = Array.from({ length: episode.count }, (_, index) => `
+    <button class="map-dot" type="button" data-panel="${index + 1}" aria-label="Go to panel ${index + 1}"></button>
+  `).join("");
+}
+
+function renderImages(episode) {
+  els.reader.innerHTML = Array.from({ length: episode.count }, (_, index) => {
+    const panel = index + 1;
+    const loading = panel <= 3 ? "eager" : "lazy";
+    return `<img class="comic-panel" id="panel-${panel}" src="${episode.slug}/upload_jpg/${padPanel(panel)}.jpg" alt="${episodeLabel(episode)}, panel ${panel}" loading="${loading}" decoding="async" data-panel="${panel}">`;
+  }).join("");
+}
+
+function renderEndcap(index) {
+  const episode = episodes[index];
+  const next = episodes[index + 1];
+  const previous = episodes[index - 1];
+  const nextCopy = next ? `Continue to ${episodeLabel(next)}` : "Restart the series";
+  const subcopy = next ? next.mood : "Return to the first blackout and read it again.";
+  els.endcap.innerHTML = `
+    <h3>${episodeLabel(episode)} complete</h3>
+    <p>${subcopy}</p>
+    <div class="endcap-actions">
+      <button class="primary-link" type="button" data-go="${next ? index + 1 : 0}">${nextCopy}</button>
+      ${previous ? `<button class="secondary-link" type="button" data-go="${index - 1}">Back to Episode ${previous.number}</button>` : ""}
+    </div>
+  `;
+}
+
+function updateActiveEpisode() {
+  document.querySelectorAll(".episode-card").forEach((card) => {
+    card.setAttribute("aria-current", String(Number(card.dataset.episode) === state.currentEpisode));
+  });
+  els.episodeSelect.value = String(state.currentEpisode);
+  const isFirst = state.currentEpisode === 0;
+  const isLast = state.currentEpisode === episodes.length - 1;
+  els.prevEpisode.disabled = isFirst;
+  els.nextEpisode.disabled = isLast;
+  els.floatPrev.disabled = isFirst;
+  els.floatNext.disabled = isLast;
+}
+
+function updateProgress(panel) {
+  const episode = episodes[state.currentEpisode];
+  state.currentPanel = Math.min(Math.max(panel, 1), episode.count);
+  const percent = Math.round((state.currentPanel / episode.count) * 100);
+  els.progressFill.style.width = `${percent}%`;
+  els.miniFill.style.width = `${percent}%`;
+  els.episodePercent.textContent = `${percent}%`;
+  els.panelCounter.textContent = `Panel ${state.currentPanel} of ${episode.count}`;
+  document.querySelectorAll(".map-dot").forEach((dot) => {
+    const panelNumber = Number(dot.dataset.panel);
+    dot.classList.toggle("is-read", panelNumber <= state.currentPanel);
+    dot.classList.toggle("is-current", panelNumber === state.currentPanel);
+  });
+}
+
+function observePanels() {
+  if (state.observer) {
+    state.observer.disconnect();
+  }
+  const panels = document.querySelectorAll(".comic-panel");
+  if (!("IntersectionObserver" in window)) {
+    panels.forEach((panel) => panel.classList.add("is-visible"));
+    updateProgress(1);
+    return;
+  }
+  state.observer = new IntersectionObserver((entries) => {
+    const visibleEntries = entries
+      .filter((entry) => entry.isIntersecting)
+      .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("is-visible");
+      }
+    });
+    if (visibleEntries[0]) {
+      updateProgress(Number(visibleEntries[0].target.dataset.panel));
+    }
+  }, {
+    root:null,
+    rootMargin:"-28% 0px -48% 0px",
+    threshold:[0.05, 0.2, 0.45, 0.7]
+  });
+  panels.forEach((panel) => state.observer.observe(panel));
+  updateProgress(1);
+}
+
+function preloadNext(index) {
+  const next = episodes[index + 1];
+  if (!next) return;
+  const img = new Image();
+  img.src = `${next.slug}/upload_jpg/001.jpg`;
+}
+
+function goToEpisode(index, options = {}) {
+  if (index < 0 || index >= episodes.length) return;
+  state.currentEpisode = index;
+  const episode = episodes[index];
+  document.documentElement.style.setProperty("--accent", index % 2 ? "#58d5bf" : "#f3c969");
+  els.topTitle.textContent = episodeLabel(episode);
+  els.readerTitle.textContent = episodeLabel(episode);
+  els.readerMeta.textContent = `${episode.count} panels`;
+  els.chapterPill.textContent = `${episode.number} / ${String(episodes.length).padStart(2, "0")}`;
+  renderImages(episode);
+  renderPanelMap(episode);
+  renderEndcap(index);
+  renderEpisodeList();
+  updateActiveEpisode();
+  observePanels();
+  preloadNext(index);
+  setHash(index);
+  if (!options.keepScroll) {
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: options.instant ? "auto" : "smooth" }));
+  }
+}
+
+async function startAudio() {
+  state.audioWanted = true;
+  els.audio.volume = Number(els.volumeControl.value);
+  try {
+    await els.audio.play();
+    els.audioToggle.textContent = "Score on";
+    els.audioToggle.setAttribute("aria-pressed", "true");
+  } catch (error) {
+    bindAudioUnlock();
+    els.audioToggle.textContent = "Score ready";
+    els.audioToggle.setAttribute("aria-pressed", "false");
+  }
+}
+
+function stopAudio() {
+  state.audioWanted = false;
+  els.audio.pause();
+  els.audioToggle.textContent = "Start score";
+  els.audioToggle.setAttribute("aria-pressed", "false");
+}
+
+function shutdownAudio() {
+  state.audioWanted = false;
+  els.audio.pause();
+  els.audio.currentTime = 0;
+}
+
+function toggleAudio() {
+  if (els.audio.paused) {
+    startAudio();
+  } else {
+    stopAudio();
+  }
+}
+
+function bindAudioUnlock() {
+  if (state.unlockAudioBound) return;
+  state.unlockAudioBound = true;
+  const unlock = () => {
+    if (state.audioWanted && els.audio.paused) {
+      startAudio();
+    }
+  };
+  window.addEventListener("pointerdown", unlock, { once:true });
+  window.addEventListener("keydown", unlock, { once:true });
+  window.addEventListener("touchstart", unlock, { once:true });
+}
+
+function goToPanel(panel) {
+  const target = document.querySelector(`#panel-${panel}`);
+  if (target) {
+    target.scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+}
+
+function bindEvents() {
+  els.episodeList.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-episode]");
+    if (card) goToEpisode(Number(card.dataset.episode));
+  });
+  els.episodeSelect.addEventListener("change", () => goToEpisode(Number(els.episodeSelect.value)));
+  els.prevEpisode.addEventListener("click", () => goToEpisode(state.currentEpisode - 1));
+  els.nextEpisode.addEventListener("click", () => goToEpisode(state.currentEpisode + 1));
+  els.floatPrev.addEventListener("click", () => goToEpisode(state.currentEpisode - 1));
+  els.floatNext.addEventListener("click", () => goToEpisode(state.currentEpisode + 1));
+  els.panelMap.addEventListener("click", (event) => {
+    const dot = event.target.closest("[data-panel]");
+    if (dot) goToPanel(Number(dot.dataset.panel));
+  });
+  els.endcap.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-go]");
+    if (target) goToEpisode(Number(target.dataset.go));
+  });
+  els.audioToggle.addEventListener("click", toggleAudio);
+  els.volumeControl.addEventListener("input", () => {
+    els.audio.volume = Number(els.volumeControl.value);
+  });
+  window.addEventListener("hashchange", () => goToEpisode(getInitialEpisode(), { instant:true }));
+  window.addEventListener("keydown", (event) => {
+    if (event.target.matches("input,select,button")) return;
+    if (event.key === "ArrowLeft") goToEpisode(state.currentEpisode - 1);
+    if (event.key === "ArrowRight") goToEpisode(state.currentEpisode + 1);
+    if (event.key.toLowerCase() === "m") toggleAudio();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !els.audio.paused) {
+      els.audio.pause();
+    } else if (!document.hidden && state.audioWanted) {
+      startAudio();
+    }
+  });
+  window.addEventListener("pagehide", shutdownAudio);
+  window.addEventListener("beforeunload", shutdownAudio);
+  window.addEventListener("unload", shutdownAudio);
+  document.addEventListener("freeze", shutdownAudio);
+}
+
+renderSelect();
+bindEvents();
+goToEpisode(getInitialEpisode(), { instant:true });
+startAudio();
+</script>
+</body>
+</html>
